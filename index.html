@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Reels — Vertical Video Feed with Sound Splash</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: black;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+
+        .videos-container {
+            width: 100%;
+            height: 100%;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch;
+            background: #000;
+        }
+
+        .video-slide {
+            scroll-snap-align: start;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            cursor: pointer;
+            background: #0a0a0a;
+        }
+
+        .video-overlay {
+            position: absolute;
+            bottom: 20px;
+            right: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 24px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .view-counter {
+            pointer-events: auto;
+            background: rgba(0,0,0,0.55);
+            backdrop-filter: blur(8px);
+            border-radius: 32px;
+            padding: 8px 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.1s ease;
+            border: 0.5px solid rgba(255,255,255,0.2);
+        }
+
+        .view-icon {
+            font-size: 22px;
+            filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+        }
+
+        .view-count {
+            font-size: 14px;
+            font-weight: 600;
+            color: white;
+            letter-spacing: 0.5px;
+            margin-top: 4px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+        }
+
+        .sound-indicator {
+            pointer-events: auto;
+            background: rgba(0,0,0,0.55);
+            backdrop-filter: blur(8px);
+            border-radius: 40px;
+            padding: 8px;
+            font-size: 20px;
+            text-align: center;
+            border: 0.5px solid rgba(255,255,255,0.2);
+            cursor: pointer;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .sound-indicator:active {
+            background: rgba(0,0,0,0.8);
+            transform: scale(0.96);
+        }
+
+        .video-handle {
+            position: absolute;
+            bottom: 20px;
+            left: 16px;
+            z-index: 10;
+            pointer-events: none;
+            color: white;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+            font-size: 14px;
+            font-weight: 500;
+            background: linear-gradient(90deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0) 100%);
+            padding: 6px 12px;
+            border-radius: 20px;
+            backdrop-filter: blur(4px);
+            max-width: 60%;
+        }
+
+        .videos-container::-webkit-scrollbar {
+            display: none;
+        }
+        .videos-container {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .splash-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, #000000 0%, #0a0f1a 100%);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.8s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            backdrop-filter: blur(2px);
+        }
+
+        .splash-content {
+            text-align: center;
+            padding: 24px;
+            animation: fadeInUp 0.7s ease-out;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(25px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .app-logo {
+            font-size: 72px;
+            margin-bottom: 16px;
+            filter: drop-shadow(0 8px 20px rgba(0,0,0,0.5));
+            animation: pulseGlow 1.5s infinite alternate;
+        }
+
+        @keyframes pulseGlow {
+            0% { text-shadow: 0 0 5px rgba(255,80,120,0.5); transform: scale(0.98); }
+            100% { text-shadow: 0 0 25px rgba(255,80,120,0.9); transform: scale(1.02); }
+        }
+
+        .splash-title {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #FFFFFF, #FFB347);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 12px;
+            letter-spacing: -0.3px;
+        }
+
+        .splash-sub {
+            color: rgba(255,255,255,0.7);
+            font-size: 15px;
+            margin-bottom: 40px;
+            font-weight: 400;
+        }
+
+        .enable-sound-btn {
+            background: linear-gradient(135deg, #ff4b6e, #ff6b4a);
+            border: none;
+            padding: 14px 36px;
+            border-radius: 60px;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(255, 75, 110, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+            backdrop-filter: blur(4px);
+            letter-spacing: 0.5px;
+        }
+
+        .enable-sound-btn:active {
+            transform: scale(0.96);
+            box-shadow: 0 4px 12px rgba(255, 75, 110, 0.5);
+        }
+
+        .sound-icon-large {
+            font-size: 24px;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        }
+
+        .footer-note {
+            position: absolute;
+            bottom: 30px;
+            color: rgba(255,255,255,0.35);
+            font-size: 12px;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="videos-container" id="reelsContainer">
+    <!-- Video slides will be injected dynamically -->
+</div>
+
+<!-- SPLASH INTRO OVERLAY -->
+<div id="splashScreen" class="splash-overlay">
+    <div class="splash-content">
+        <div class="app-logo">🎬🎧</div>
+        <div class="splash-title">Viral Reels</div>
+        <div class="splash-sub">Immersive vertical videos · No login, just vibes</div>
+        <button id="enableSoundBtn" class="enable-sound-btn">
+            <span class="sound-icon-large">🔊</span>
+            <span>Enable Sound & Enter</span>
+        </button>
+    </div>
+    <div class="footer-note">tap to unmute globally • swipe for next reel</div>
+</div>
+
+<script>
+    // ---------------------------------------------------------------
+    // RAW GITHUB VIDEO SOURCES from ReelTalk-videos folder
+    // Dance, Mashup & Viral TikTok videos - Updated May 2026
+    // All videos will have sound enabled globally after splash button click.
+    // ---------------------------------------------------------------
+    const VIDEO_DATA = [
+        {
+            id: 1,
+            url: "https://raw.githubusercontent.com/smileflex2027-oss/MP4-Videos/main/ReelTalk-videos/TIKTOK%20DANCE%20MASHUP%202025.mp4",
+            title: "🔥 TikTok Mashup 2025"
+        },
+        {
+            id: 2,
+            url: "https://raw.githubusercontent.com/smileflex2027-oss/MP4-Videos/main/ReelTalk-videos/New%20tiktok%20mashup%202025.mp4",
+            title: "🌟 New Mashup 2025"
+        },
+        {
+            id: 3,
+            url: "https://raw.githubusercontent.com/smileflex2027-oss/MP4-Videos/main/ReelTalk-videos/TIKTOK%20DANCE%20%231.mp4",
+            title: "💃 Dance #1"
+        },
+        {
+            id: 4,
+            url: "https://raw.githubusercontent.com/smileflex2027-oss/MP4-Videos/main/ReelTalk-videos/TIKTOK%20DANCE%20%232.mp4",
+            title: "🕺 Dance #2"
+        },
+        {
+            id: 5,
+            url: "https://raw.githubusercontent.com/smileflex2027-oss/MP4-Videos/main/ReelTalk-videos/CHALLENGE%20WITH%20MY%20FAMILY.mp4",
+            title: "👨‍👩‍👧 Family Challenge"
+        },
+        {
+            id: 6,
+            url: "https://raw.githubusercontent.com/smileflex2027-oss/MP4-Videos/main/ReelTalk-videos/Old%20Moves%E2%80%A6%20Still%20Got%20It!.mp4",
+            title: "🕴️ Old Moves Still Got It"
+        },
+        {
+            id: 7,
+            url: "https://raw.githubusercontent.com/smileflex2027-oss/MP4-Videos/main/ReelTalk-videos/They%20Danced%20with%20the%20Statue%20Like.mp4",
+            title: "🗽 Statue Dance"
+        },
+        {
+            id: 8,
+            url: "https://raw.githubusercontent.com/smileflex2027-oss/MP4-Videos/main/ReelTalk-videos/tiktok-010.mp4",
+            title: "✨ Viral TikTok #10"
+        }
+    ];
+    
+    const VIEW_STORAGE_PREFIX = "tiktok_views_";
+    
+    function getStoredViews(videoId) {
+        const key = VIEW_STORAGE_PREFIX + videoId;
+        const val = localStorage.getItem(key);
+        if (val === null) return 0;
+        return parseInt(val, 10) || 0;
+    }
+    
+    function setStoredViews(videoId, views) {
+        const key = VIEW_STORAGE_PREFIX + videoId;
+        localStorage.setItem(key, views);
+    }
+    
+    function incrementViewCount(videoId) {
+        let current = getStoredViews(videoId);
+        current++;
+        setStoredViews(videoId, current);
+        return current;
+    }
+    
+    function formatNumber(num) {
+        if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+        if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+        return num.toString();
+    }
+    
+    const container = document.getElementById('reelsContainer');
+    let activeVideoElement = null;
+    let activeVideoId = null;
+    let observer = null;
+    let viewCountTimers = new Map();
+    let globalSoundEnabled = false;
+    
+    function applyGlobalSoundToAllVideos() {
+        const allVideos = document.querySelectorAll('.video-slide video');
+        allVideos.forEach(video => {
+            video.muted = !globalSoundEnabled;
+        });
+        const soundBtns = document.querySelectorAll('.sound-indicator');
+        soundBtns.forEach(btn => {
+            btn.innerHTML = globalSoundEnabled ? '🔊' : '🔇';
+        });
+    }
+    
+    function setupPerVideoSoundToggle(slide, videoElem, soundBtn) {
+        soundBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!globalSoundEnabled) {
+                const toast = document.createElement('div');
+                toast.innerText = '🔇 Enable sound from the intro first';
+                toast.style.position = 'fixed';
+                toast.style.bottom = '100px';
+                toast.style.left = '50%';
+                toast.style.transform = 'translateX(-50%)';
+                toast.style.backgroundColor = 'rgba(0,0,0,0.85)';
+                toast.style.color = 'white';
+                toast.style.padding = '10px 20px';
+                toast.style.borderRadius = '40px';
+                toast.style.fontSize = '13px';
+                toast.style.zIndex = '9999';
+                toast.style.backdropFilter = 'blur(8px)';
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), 1800);
+                return;
+            }
+            videoElem.muted = !videoElem.muted;
+            soundBtn.innerHTML = videoElem.muted ? '🔇' : '🔊';
+        });
+    }
+    
+    function buildSlides() {
+        container.innerHTML = '';
+        VIDEO_DATA.forEach(video => {
+            const slide = document.createElement('div');
+            slide.className = 'video-slide';
+            slide.setAttribute('data-id', video.id);
+            
+            const videoElem = document.createElement('video');
+            videoElem.src = video.url;
+            videoElem.playsInline = true;
+            videoElem.preload = 'metadata';
+            videoElem.loop = true;
+            videoElem.muted = true;
+            videoElem.setAttribute('playsinline', '');
+            videoElem.setAttribute('webkit-playsinline', '');
+            
+            videoElem.onerror = () => {
+                console.warn(`Video ${video.id} failed: ${video.url}`);
+                const errorDiv = document.createElement('div');
+                errorDiv.style.position = 'absolute';
+                errorDiv.style.bottom = '40%';
+                errorDiv.style.left = '16px';
+                errorDiv.style.backgroundColor = 'rgba(0,0,0,0.6)';
+                errorDiv.style.color = '#ffaaaa';
+                errorDiv.style.padding = '6px 12px';
+                errorDiv.style.borderRadius = '20px';
+                errorDiv.style.fontSize = '12px';
+                errorDiv.innerText = '⚠️ video load error, but swipe on';
+                slide.appendChild(errorDiv);
+                setTimeout(() => errorDiv.remove(), 3000);
+            };
+            
+            const overlay = document.createElement('div');
+            overlay.className = 'video-overlay';
+            
+            const viewBlock = document.createElement('div');
+            viewBlock.className = 'view-counter';
+            const iconSpan = document.createElement('div');
+            iconSpan.className = 'view-icon';
+            iconSpan.innerHTML = '❤️‍🔥';
+            const countSpan = document.createElement('div');
+            countSpan.className = 'view-count';
+            countSpan.innerText = formatNumber(getStoredViews(video.id));
+            viewBlock.appendChild(iconSpan);
+            viewBlock.appendChild(countSpan);
+            
+            const soundBtn = document.createElement('div');
+            soundBtn.className = 'sound-indicator';
+            soundBtn.innerHTML = '🔇';
+            setupPerVideoSoundToggle(slide, videoElem, soundBtn);
+            
+            overlay.appendChild(viewBlock);
+            overlay.appendChild(soundBtn);
+            
+            const handleDiv = document.createElement('div');
+            handleDiv.className = 'video-handle';
+            handleDiv.innerText = video.title + '  •  reel';
+            
+            slide.appendChild(videoElem);
+            slide.appendChild(overlay);
+            slide.appendChild(handleDiv);
+            
+            slide.viewCounterSpan = countSpan;
+            slide.videoId = video.id;
+            slide.videoElement = videoElem;
+            slide.soundButton = soundBtn;
+            
+            container.appendChild(slide);
+        });
+    }
+    
+    function updateViewCounterDisplay(slide, videoId) {
+        const newCount = getStoredViews(videoId);
+        if (slide.viewCounterSpan) slide.viewCounterSpan.innerText = formatNumber(newCount);
+    }
+    
+    function registerViewForVideo(slide, videoId) {
+        if (!slide || slide.viewIncrementPending) return;
+        slide.viewIncrementPending = true;
+        
+        const timer = setTimeout(() => {
+            if (document.body.contains(slide)) {
+                incrementViewCount(videoId);
+                updateViewCounterDisplay(slide, videoId);
+                if (slide.viewCounterSpan) {
+                    slide.viewCounterSpan.style.transform = 'scale(1.1)';
+                    setTimeout(() => { if (slide.viewCounterSpan) slide.viewCounterSpan.style.transform = ''; }, 200);
+                }
+            }
+            slide.viewIncrementPending = false;
+            viewCountTimers.delete(videoId);
+        }, 700);
+        viewCountTimers.set(videoId, timer);
+    }
+    
+    function cancelPendingView(videoId) {
+        if (viewCountTimers.has(videoId)) {
+            clearTimeout(viewCountTimers.get(videoId));
+            viewCountTimers.delete(videoId);
+            const slide = findSlideByVideoId(videoId);
+            if (slide) slide.viewIncrementPending = false;
+        }
+    }
+    
+    function findSlideByVideoId(videoId) {
+        const slides = document.querySelectorAll('.video-slide');
+        for (let slide of slides) {
+            if (slide.videoId == videoId) return slide;
+        }
+        return null;
+    }
+    
+    function setupObserver() {
+        const options = { threshold: 0.65 };
+        observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                const slide = entry.target;
+                const videoElem = slide.videoElement;
+                const vidId = slide.videoId;
+                if (entry.isIntersecting) {
+                    if (activeVideoElement && activeVideoElement !== videoElem) {
+                        activeVideoElement.pause();
+                        if (activeVideoId !== null) cancelPendingView(activeVideoId);
+                    }
+                    videoElem.play().catch(e => console.log("autoplay prevented", e));
+                    activeVideoElement = videoElem;
+                    activeVideoId = vidId;
+                    registerViewForVideo(slide, vidId);
+                } else {
+                    if (activeVideoElement === videoElem) {
+                        videoElem.pause();
+                        cancelPendingView(vidId);
+                        activeVideoElement = null;
+                        activeVideoId = null;
+                    } else {
+                        videoElem.pause();
+                    }
+                }
+            });
+        }, options);
+        
+        const slides = document.querySelectorAll('.video-slide');
+        slides.forEach(slide => observer.observe(slide));
+    }
+    
+    function attachVideoTapToggle() {
+        const slides = document.querySelectorAll('.video-slide');
+        slides.forEach(slide => {
+            const video = slide.videoElement;
+            video.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (video.paused) video.play().catch(() => {});
+                else video.pause();
+            });
+        });
+    }
+    
+    function enableGlobalSoundAndDismiss() {
+        if (globalSoundEnabled) return;
+        globalSoundEnabled = true;
+        
+        const allVideos = document.querySelectorAll('.video-slide video');
+        allVideos.forEach(video => video.muted = false);
+        
+        const soundIndicators = document.querySelectorAll('.sound-indicator');
+        soundIndicators.forEach(btn => btn.innerHTML = '🔊');
+        
+        const splash = document.getElementById('splashScreen');
+        if (splash) {
+            splash.style.opacity = '0';
+            setTimeout(() => {
+                splash.style.display = 'none';
+                if (activeVideoElement && activeVideoElement.paused) {
+                    activeVideoElement.play().catch(() => {});
+                }
+            }, 700);
+        }
+        
+        const toastMsg = document.createElement('div');
+        toastMsg.innerText = '🔊 Sound enabled! Tap 🔊 icon to mute individual videos.';
+        toastMsg.style.position = 'fixed';
+        toastMsg.style.bottom = '80px';
+        toastMsg.style.left = '50%';
+        toastMsg.style.transform = 'translateX(-50%)';
+        toastMsg.style.backgroundColor = 'rgba(0,0,0,0.8)';
+        toastMsg.style.color = 'white';
+        toastMsg.style.padding = '10px 20px';
+        toastMsg.style.borderRadius = '40px';
+        toastMsg.style.fontSize = '13px';
+        toastMsg.style.zIndex = '1001';
+        toastMsg.style.backdropFilter = 'blur(10px)';
+        toastMsg.style.whiteSpace = 'nowrap';
+        document.body.appendChild(toastMsg);
+        setTimeout(() => toastMsg.remove(), 2500);
+    }
+    
+    function ensureFirstVideoPlays() {
+        const firstSlide = document.querySelector('.video-slide');
+        if (firstSlide && firstSlide.videoElement) {
+            firstSlide.videoElement.play().catch(() => {});
+            activeVideoElement = firstSlide.videoElement;
+            activeVideoId = firstSlide.videoId;
+            registerViewForVideo(firstSlide, firstSlide.videoId);
+        }
+    }
+    
+    function handleVisibilityChange() {
+        if (document.hidden) {
+            if (activeVideoElement) activeVideoElement.pause();
+        } else if (activeVideoElement && activeVideoElement.paused) {
+            activeVideoElement.play().catch(() => {});
+        }
+    }
+    
+    function attachScrollHandler() {
+        let ticking = false;
+        container.addEventListener('scroll', () => {
+            if (!ticking) {
+                requestAnimationFrame(() => ticking = false);
+                ticking = true;
+            }
+        });
+    }
+    
+    function init() {
+        buildSlides();
+        setupObserver();
+        attachVideoTapToggle();
+        attachScrollHandler();
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        
+        setTimeout(() => ensureFirstVideoPlays(), 300);
+        
+        const soundEnableBtn = document.getElementById('enableSoundBtn');
+        if (soundEnableBtn) {
+            soundEnableBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                enableGlobalSoundAndDismiss();
+            });
+        }
+    }
+    
+    init();
+</script>
+</body>
+</html>
